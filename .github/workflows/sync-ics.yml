@@ -1,0 +1,55 @@
+name: Sync UCAS Schedule ICS to GitHub Pages
+
+on:
+  schedule:
+    # Run every 6 hours (UTC 0, 6, 12, 18 -> Beijing 08:00, 14:00, 20:00, 02:00)
+    - cron: "15 0,6,12,18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4
+
+      - name: Generate .ics feed from UCAS SEP
+        env:
+          SEP_COOKIE: ${{ secrets.SEP_COOKIE }}
+          ICS_FILENAME: ${{ secrets.ICS_FILENAME }}
+        run: |
+          FILENAME="${ICS_FILENAME:-ucas-schedule.ics}"
+          mkdir -p dist
+          python scripts/sync_ucas.py --days 45 --alarm 20 --out "dist/${FILENAME}"
+          # Minimal placeholder index page (does not reveal secret filename)
+          printf '<!doctype html><meta charset="utf-8"><title>UCAS Schedule ICS</title><p>Calendar feed is active.</p>\n' > dist/index.html
+          touch dist/.nojekyll
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

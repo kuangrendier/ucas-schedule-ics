@@ -1,0 +1,11 @@
+services:
+  ucas-schedule:
+    build: .
+    container_name: ucas-schedule-ics
+    restart: unless-stopped
+    ports:
+      - "8012:8012"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
